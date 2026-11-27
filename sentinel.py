@@ -25,7 +25,6 @@ class PasswordVaultGUI(ctk.CTk):
         self.passwords = {}
         self.salt = b''
 
-        # Start with the login screen
         self.setup_login_ui()
         self.check_initial_setup()
 
@@ -50,10 +49,8 @@ class PasswordVaultGUI(ctk.CTk):
         self.login_btn.grid(row=0, column=1, padx=10, pady=10)
 
     def setup_main_ui(self):
-        # Clear the login frame
         self.login_frame.grid_forget()
 
-        # Vault Content Frame
         self.vault_frame = ctk.CTkFrame(self.main_frame, fg_color="transparent")
         self.vault_frame.grid(row=1, column=0, pady=10, sticky="nsew")
         self.vault_frame.grid_columnconfigure(0, weight=1)
@@ -61,30 +58,35 @@ class PasswordVaultGUI(ctk.CTk):
         self.list_label = ctk.CTkLabel(self.vault_frame, text="Select a Service:", font=("Roboto", 14, "bold"))
         self.list_label.grid(row=0, column=0, padx=10, pady=5, sticky="w")
         
-        self.service_dropdown = ctk.CTkOptionMenu(self.vault_frame, values=["No services loaded"], command=self.on_service_select)
+        # Dropdown for existing services
+        self.service_dropdown = ctk.CTkOptionMenu(self.vault_frame, values=["New Entry"], command=self.on_service_select)
         self.service_dropdown.grid(row=1, column=0, padx=10, pady=5, sticky="ew")
         
+        # Input field for the service name (enabled only for "New Entry")
+        self.service_name_entry = ctk.CTkEntry(self.vault_frame, placeholder_text="Type New Service Name")
+        self.service_name_entry.grid(row=2, column=0, padx=10, pady=5, sticky="ew")
+        
         self.user_entry = ctk.CTkEntry(self.vault_frame, placeholder_text="Username")
-        self.user_entry.grid(row=2, column=0, padx=10, pady=5, sticky="ew")
+        self.user_entry.grid(row=3, column=0, padx=10, pady=5, sticky="ew")
         
         self.pass_entry = ctk.CTkEntry(self.vault_frame, placeholder_text="Password", show="*")
-        self.pass_entry.grid(row=3, column=0, padx=10, pady=5, sticky="ew")
+        self.pass_entry.grid(row=4, column=0, padx=10, pady=5, sticky="ew")
         
         self.add_btn = ctk.CTkButton(self.vault_frame, text="Save to Vault", command=self.save_password)
-        self.add_btn.grid(row=4, column=0, padx=10, pady=10)
+        self.add_btn.grid(row=5, column=0, padx=10, pady=10)
 
         self.results_box = ctk.CTkTextbox(self.vault_frame, height=150)
-        self.results_box.grid(row=5, column=0, padx=10, pady=10, sticky="nsew")
-        self.vault_frame.grid_rowconfigure(5, weight=1)
+        self.results_box.grid(row=6, column=0, padx=10, pady=10, sticky="nsew")
+        self.vault_frame.grid_rowconfigure(6, weight=1)
 
         self.get_btn = ctk.CTkButton(self.vault_frame, text="Retrieve Password", command=self.get_password)
-        self.get_btn.grid(row=6, column=0, padx=10, pady=5)
+        self.get_btn.grid(row=7, column=0, padx=10, pady=5)
 
         self.copy_btn = ctk.CTkButton(self.vault_frame, text="Copy Password to Clipboard", command=self.copy_to_clipboard)
-        self.copy_btn.grid(row=7, column=0, padx=10, pady=5)
+        self.copy_btn.grid(row=8, column=0, padx=10, pady=5)
 
         self.delete_btn = ctk.CTkButton(self.vault_frame, text="Delete Entry", fg_color="#d35400", hover_color="#e67e22", command=self.request_delete_auth)
-        self.delete_btn.grid(row=8, column=0, padx=10, pady=5)
+        self.delete_btn.grid(row=9, column=0, padx=10, pady=5)
 
     def derive_key(self, password: str, salt: bytes) -> bytes:
         kdf = PBKDF2HMAC(
@@ -106,17 +108,28 @@ class PasswordVaultGUI(ctk.CTk):
 
     def update_service_dropdown(self):
         if not self.passwords:
-            self.service_dropdown.configure(values=["No services loaded"])
-            self.service_dropdown.set("No services loaded")
+            self.service_dropdown.configure(values=["New Entry"])
+            self.service_dropdown.set("New Entry")
         else:
             sorted_services = sorted(list(self.passwords.keys()))
-            self.service_dropdown.configure(values=sorted_services)
-            if sorted_services:
-                self.service_dropdown.set(sorted_services[0])
+            options = ["New Entry"] + sorted_services
+            self.service_dropdown.configure(values=options)
+            self.service_dropdown.set("New Entry")
 
     def on_service_select(self, choice):
-        if choice in self.passwords:
-            pass
+        if choice == "New Entry":
+            self.service_name_entry.configure(state="normal")
+            self.user_entry.configure(state="normal")
+            self.pass_entry.configure(state="normal")
+        else:
+            self.service_name_entry.configure(state="disabled")
+            self.user_entry.configure(state="disabled")
+            self.pass_entry.configure(state="disabled")
+            # Set the name in the entry for clarity
+            self.service_name_entry.configure(state="normal")
+            self.service_name_entry.delete(0, 'end')
+            self.service_name_entry.insert(0, choice)
+            self.service_name_entry.configure(state="disabled")
 
     def unlock_vault(self):
         password = self.master_pw_entry.get()
@@ -152,11 +165,11 @@ class PasswordVaultGUI(ctk.CTk):
             messagebox.showerror("Error", "Vault is locked.")
             return
 
-        service = self.service_dropdown.get()
+        service = self.service_name_entry.get()
         username = self.user_entry.get()
         password = self.pass_entry.get()
 
-        if service != "No services loaded" and username and password:
+        if service and username and password:
             encrypted = self.fernet.encrypt(password.encode()).decode()
             self.passwords[service] = {
                 "username": username,
@@ -177,7 +190,7 @@ class PasswordVaultGUI(ctk.CTk):
             messagebox.showerror("Error", "Vault is locked.")
             return
         
-        service = self.service_dropdown.get()
+        service = self.service_name_entry.get()
         if service in self.passwords:
             data = self.passwords[service]
             decrypted = self.fernet.decrypt(data['password'].encode()).decode()
@@ -191,17 +204,17 @@ class PasswordVaultGUI(ctk.CTk):
             messagebox.showerror("Error", "Vault is locked.")
             return
         
-        service = self.service_dropdown.get()
+        service = self.service_name_entry.get()
         if service in self.passwords:
             data = self.passwords[service]
             decrypted = self.fernet.decrypt(data['password'].encode()).decode()
             pyperclip.copy(decrypted)
             messagebox.showinfo("Copied", f"Password for {service} copied to clipboard!")
         else:
-            messagebox.showwarning("Error", "Retrieve a password first by entering the service name.")
+            messagebox.showwarning("Error", "Please select a valid service first.")
 
     def request_delete_auth(self):
-        service = self.service_dropdown.get()
+        service = self.service_name_entry.get()
         if service not in self.passwords:
             messagebox.showwarning("Error", "Service not found in vault.")
             return
