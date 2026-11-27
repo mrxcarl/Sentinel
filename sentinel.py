@@ -25,14 +25,14 @@ class PasswordVaultGUI(ctk.CTk):
         self.passwords = {}
         self.salt = b''
 
-        self.setup_ui()
+        # Start with the login screen
+        self.setup_login_ui()
         self.check_initial_setup()
 
-    def setup_ui(self):
+    def setup_login_ui(self):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        # Main Container
         self.main_frame = ctk.CTkFrame(self)
         self.main_frame.grid(row=0, column=0, padx=20, pady=20, sticky="nsew")
         self.main_frame.grid_columnconfigure(0, weight=1)
@@ -40,7 +40,6 @@ class PasswordVaultGUI(ctk.CTk):
         self.title_label = ctk.CTkLabel(self.main_frame, text="JethroTeK Sentinel", font=("Roboto", 24, "bold"))
         self.title_label.grid(row=0, column=0, pady=20)
 
-        # Login/Master Password Frame
         self.login_frame = ctk.CTkFrame(self.main_frame, fg_color="transparent")
         self.login_frame.grid(row=1, column=0, pady=10)
         
@@ -50,19 +49,21 @@ class PasswordVaultGUI(ctk.CTk):
         self.login_btn = ctk.CTkButton(self.login_frame, text="Unlock Vault", command=self.unlock_vault)
         self.login_btn.grid(row=0, column=1, padx=10, pady=10)
 
-        # Vault Content Frame (Hidden initially)
+    def setup_main_ui(self):
+        # Clear the login frame
+        self.login_frame.grid_forget()
+
+        # Vault Content Frame
         self.vault_frame = ctk.CTkFrame(self.main_frame, fg_color="transparent")
-        self.vault_frame.grid(row=2, column=0, pady=20, sticky="nsew")
+        self.vault_frame.grid(row=1, column=0, pady=10, sticky="nsew")
         self.vault_frame.grid_columnconfigure(0, weight=1)
         
-        # Service Selection Area
         self.list_label = ctk.CTkLabel(self.vault_frame, text="Select a Service:", font=("Roboto", 14, "bold"))
         self.list_label.grid(row=0, column=0, padx=10, pady=5, sticky="w")
         
         self.service_dropdown = ctk.CTkOptionMenu(self.vault_frame, values=["No services loaded"], command=self.on_service_select)
         self.service_dropdown.grid(row=1, column=0, padx=10, pady=5, sticky="ew")
         
-        # Input Area (Visible/Editable when adding)
         self.user_entry = ctk.CTkEntry(self.vault_frame, placeholder_text="Username")
         self.user_entry.grid(row=2, column=0, padx=10, pady=5, sticky="ew")
         
@@ -72,12 +73,10 @@ class PasswordVaultGUI(ctk.CTk):
         self.add_btn = ctk.CTkButton(self.vault_frame, text="Save to Vault", command=self.save_password)
         self.add_btn.grid(row=4, column=0, padx=10, pady=10)
 
-        # Results Area
         self.results_box = ctk.CTkTextbox(self.vault_frame, height=150)
         self.results_box.grid(row=5, column=0, padx=10, pady=10, sticky="nsew")
         self.vault_frame.grid_rowconfigure(5, weight=1)
 
-        # Action Buttons
         self.get_btn = ctk.CTkButton(self.vault_frame, text="Retrieve Password", command=self.get_password)
         self.get_btn.grid(row=6, column=0, padx=10, pady=5)
 
@@ -117,7 +116,6 @@ class PasswordVaultGUI(ctk.CTk):
 
     def on_service_select(self, choice):
         if choice in self.passwords:
-            # Optionally show the username here or just keep it ready for retrieval
             pass
 
     def unlock_vault(self):
@@ -139,14 +137,12 @@ class PasswordVaultGUI(ctk.CTk):
                 encrypted_val = self.passwords[test_service]['password']
                 self.fernet.decrypt(encrypted_val.encode())
                 
-                self.login_frame.grid_forget()
-                self.vault_frame.grid(row=1, column=0, pady=10, sticky="nsew")
+                self.setup_main_ui()
                 self.update_service_dropdown()
                 messagebox.showinfo("Success", "Vault Unlocked!")
             else:
                 messagebox.showinfo("Success", "Vault is empty, but unlocked.")
-                self.login_frame.grid_forget()
-                self.vault_frame.grid(row=1, column=0, pady=10, sticky="nsew")
+                self.setup_main_ui()
                 self.update_service_dropdown()
         except Exception:
             messagebox.showerror("Error", "Invalid Master Password.")
@@ -210,7 +206,6 @@ class PasswordVaultGUI(ctk.CTk):
             messagebox.showwarning("Error", "Service not found in vault.")
             return
 
-        # Create a custom Toplevel for password entry
         delete_win = ctk.CTkToplevel(self)
         delete_win.title("Delete Confirmation")
         delete_win.geometry("300x200")
